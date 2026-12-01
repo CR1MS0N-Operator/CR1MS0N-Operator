@@ -16,15 +16,19 @@ import (
 
 var testNow = time.Date(2026, 11, 22, 19, 0, 0, 0, time.UTC)
 
+func TestDefaultCatalogURL(t *testing.T) {
+	if catalogURL != "https://azraelsecurity.vercel.app/research/publications.json" {
+		t.Fatalf("unexpected catalog URL: %s", catalogURL)
+	}
+}
+
 func TestGeneratePublicOnlySnapshot(t *testing.T) {
 	var requested []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requested = append(requested, r.URL.Path)
 		switch r.URL.Path {
 		case "/users/" + owner + "/repos":
-			fmt.Fprintf(w, `[{"full_name":%q,"private":false},{"full_name":"%s/nightforge","private":false},{"full_name":"%s/secret","private":true},{"full_name":"%s/fork","private":false,"fork":true}]`, researchRepo, owner, owner, owner)
-		case "/repos/" + researchRepo + "/releases":
-			io.WriteString(w, "[]")
+			fmt.Fprintf(w, `[{"full_name":%q,"private":false},{"full_name":"%s/secret","private":true},{"full_name":"%s/fork","private":false,"fork":true},{"full_name":"%s/security-research","private":true}]`, owner+"/nightforge", owner, owner, owner)
 		case "/repos/" + owner + "/nightforge/releases":
 			fmt.Fprintf(w, `[
 			{"tag_name":"v2","html_url":"https://github.com/%s/nightforge/releases/tag/v2","published_at":"2026-11-20T00:00:00Z","prerelease":true},
@@ -32,10 +36,10 @@ func TestGeneratePublicOnlySnapshot(t *testing.T) {
 			{"tag_name":"draft","draft":true,"published_at":"2026-11-22T00:00:00Z"},
 			{"tag_name":"v3","html_url":"https://github.com/%s/nightforge/releases/tag/v3","published_at":"2027-01-01T00:00:00Z"}]`, owner, owner, owner)
 		case "/catalog":
-			fmt.Fprintf(w, `{"publications":[
-			{"title":"Old paper","published_at":"2026-02-08","url":"https://github.com/%s/blob/main/writeups/old.md"},
-			{"title":"New paper","published_at":"2026-04-12","url":"https://github.com/%s/blob/main/research/paper.md","summary_url":"https://azraelsecurity.vercel.app/research/paper"},
-			{"title":"Future paper","published_at":"2027-01-01","url":"https://github.com/%s/blob/main/research/future.md"}]}`, researchRepo, researchRepo, researchRepo)
+			io.WriteString(w, `{"publications":[
+			{"title":"Old paper","published_at":"2026-02-08","url":"https://azraelsecurity.vercel.app/research/stacksmash-re-2/writeup.md"},
+			{"title":"New paper","published_at":"2026-04-12","url":"https://azraelsecurity.vercel.app/research/container-boundaries/paper.md","summary_url":"https://azraelsecurity.vercel.app/research/container-boundaries"},
+			{"title":"Future paper","published_at":"2027-01-01","url":"https://azraelsecurity.vercel.app/research/future.md"}]}`)
 		default:
 			t.Errorf("unexpected request: %s", r.URL.Path)
 			http.NotFound(w, r)
@@ -62,8 +66,8 @@ func TestGeneratePublicOnlySnapshot(t *testing.T) {
 		t.Fatalf("wrong research sorting: %+v", got.Research)
 	}
 	for _, path := range requested {
-		if strings.Contains(path, "/secret/") || strings.Contains(path, "/fork/") {
-			t.Fatalf("non-public or fork release endpoint fetched: %s", path)
+		if strings.Contains(path, "/secret/") || strings.Contains(path, "/fork/") || strings.Contains(path, "/security-research/") {
+			t.Fatalf("non-public, fork, or research-repo release endpoint fetched: %s", path)
 		}
 	}
 	files, err := os.ReadDir(out)
@@ -80,7 +84,7 @@ func TestGeneratePublicOnlySnapshot(t *testing.T) {
 }
 
 func TestFailurePreservesExistingFeed(t *testing.T) {
-	for _, failure := range []string{"repos", "release", "catalog", "private-research"} {
+	for _, failure := range []string{"repos", "release", "catalog"} {
 		t.Run(failure, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch {
@@ -88,7 +92,7 @@ func TestFailurePreservesExistingFeed(t *testing.T) {
 					if failure == "repos" {
 						w.WriteHeader(http.StatusTooManyRequests)
 					} else {
-						fmt.Fprintf(w, `[{"full_name":%q,"private":%t}]`, researchRepo, failure == "private-research")
+						fmt.Fprintf(w, `[{"full_name":%q,"private":false}]`, owner+"/nightforge")
 					}
 				case strings.HasSuffix(r.URL.Path, "/releases"):
 					if failure == "release" {
@@ -124,10 +128,14 @@ func TestFailurePreservesExistingFeed(t *testing.T) {
 func TestCatalogValidation(t *testing.T) {
 	for _, body := range []string{
 		`{}`, `{"publications":null}`, `[]`,
-		`{"publications":[{"title":"Paper","published_at":"2026-02-30","url":"https://github.com/CR1MS0N-Operator/security-research/blob/main/paper.md"}]}`,
-		`{"publications":[{"title":"Paper","published_at":"2026-04-12","url":"https://github.com/other/research/blob/main/paper.md"}]}`,
+		`{"publications":[{"title":"Paper","published_at":"2026-02-30","url":"https://azraelsecurity.vercel.app/research/paper.md"}]}`,
+		`{"publications":[{"title":"Paper","published_at":"2026-04-12","url":"https://github.com/CR1MS0N-Operator/security-research/blob/main/paper.md"}]}`,
+		`{"publications":[{"title":"Paper","published_at":"2026-04-12","url":"https://example.com/research/paper.md"}]}`,
+		`{"publications":[{"title":"Paper","published_at":"2026-04-12","url":"https://azraelsecurity.vercel.app/not-research/paper.md"}]}`,
+		`{"publications":[{"title":"Paper","published_at":"2026-04-12","url":"https://azraelsecurity.vercel.app/research/"}]}`,
 		`{"publications":[{"title":"Paper","published_at":"2026-04-12","url":"javascript:alert(1)"}]}`,
-		`{"publications":[{"title":"Paper","published_at":"2026-04-12","url":"https://github.com/CR1MS0N-Operator/security-research/blob/main/paper.md","summary_url":"https://evil.example/research/paper"}]}`,
+		`{"publications":[{"title":"Paper","published_at":"2026-04-12","url":"https://azraelsecurity.vercel.app/research/paper.md","summary_url":"https://evil.example/research/paper"}]}`,
+		`{"publications":[{"title":"Paper","published_at":"2026-04-12","url":"https://azraelsecurity.vercel.app/research/paper.md","summary_url":"https://azraelsecurity.vercel.app/not-research/paper"}]}`,
 	} {
 		t.Run(body, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, body) }))
@@ -178,14 +186,14 @@ func TestPaginationAndLatestLimit(t *testing.T) {
 	}
 }
 
-func TestTokenDoesNotReachRawContent(t *testing.T) {
-	raw := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func TestTokenDoesNotReachCatalog(t *testing.T) {
+	catalog := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "" {
-			t.Error("token leaked to content host")
+			t.Error("token leaked to catalog host")
 		}
 		io.WriteString(w, `{"publications":[]}`)
 	}))
-	defer raw.Close()
+	defer catalog.Close()
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer test-token" {
 			t.Error("API token missing")
@@ -197,13 +205,13 @@ func TestTokenDoesNotReachRawContent(t *testing.T) {
 	if _, err := s.publicRepositories(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.research(raw.URL, testNow); err != nil {
+	if _, err := s.research(catalog.URL, testNow); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestRenderingEscapesMetadata(t *testing.T) {
-	data := snapshot{Checked: "2026-11-22", Research: []item{{Title: `[click](https://evil.example) <script>& "'`, Published: "2026-04-12", URL: "https://github.com/" + researchRepo + "/blob/main/a(b).md"}}}
+	data := snapshot{Checked: "2026-11-22", Research: []item{{Title: `[click](https://evil.example) <script>& "'`, Published: "2026-04-12", URL: "https://azraelsecurity.vercel.app/research/a(b).md"}}}
 	md := markdown(data)
 	if strings.Contains(md, "[click](https://evil.example)") || strings.Contains(md, "<script>") || !strings.Contains(md, "a%28b%29.md") {
 		t.Fatalf("unsafe Markdown: %s", md)

@@ -17,8 +17,9 @@ import (
 )
 
 const owner = "CR1MS0N-Operator"
-const researchRepo = owner + "/security-research"
-const catalogURL = "https://raw.githubusercontent.com/" + researchRepo + "/main/publications.json"
+const researchHost = "azraelsecurity.vercel.app"
+const researchPath = "/research/"
+const catalogURL = "https://" + researchHost + researchPath + "publications.json"
 const limit = 3
 
 type item struct {
@@ -60,7 +61,7 @@ func (s source) get(address string, target any) error {
 	if err != nil {
 		return err
 	}
-	// Never send the workflow token to raw content or redirected hosts.
+	// Never send the workflow token outside the GitHub API or to redirected hosts.
 	if strings.HasPrefix(address, s.api+"/") && s.token != "" {
 		req.Header.Set("Authorization", "Bearer "+s.token)
 	}
@@ -167,10 +168,10 @@ func (s source) research(address string, now time.Time) ([]item, error) {
 	var items []item
 	for _, p := range *catalog.Publications {
 		date, err := time.Parse(time.DateOnly, p.Published)
-		if err != nil || clean(p.Title) == "" || !validURL(p.URL, "github.com", "/"+researchRepo+"/blob/main/") {
+		if err != nil || clean(p.Title) == "" || !validURL(p.URL, researchHost, researchPath) {
 			return nil, errors.New("invalid research title, publication date, or raw source URL")
 		}
-		if p.SummaryURL != "" && !validURL(p.SummaryURL, "azraelsecurity.vercel.app", "/research/") {
+		if p.SummaryURL != "" && !validURL(p.SummaryURL, researchHost, researchPath) {
 			return nil, errors.New("invalid executive report URL")
 		}
 		if date.After(now) {
@@ -219,13 +220,6 @@ func generate(s source, researchURL, output string, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	publicResearch := false
-	for _, repo := range repos {
-		publicResearch = publicResearch || strings.EqualFold(repo, researchRepo)
-	}
-	if !publicResearch {
-		return errors.New("research repository is not public; preserving previous feed")
-	}
 	releases, err := s.releases(repos, now)
 	if err != nil {
 		return err
@@ -240,7 +234,7 @@ func generate(s source, researchURL, output string, now time.Time) error {
 
 func main() {
 	output := flag.String("output", "feed", "directory for generated feed files")
-	catalog := flag.String("catalog", catalogURL, "public publication catalog URL (override to preview a catalog branch)")
+	catalog := flag.String("catalog", catalogURL, "public publication catalog URL (override to preview a catalog deployment)")
 	flag.Parse()
 	s := source{client: &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, api: "https://api.github.com", token: os.Getenv("GITHUB_TOKEN")}
 	if err := generate(s, *catalog, *output, time.Now()); err != nil {
