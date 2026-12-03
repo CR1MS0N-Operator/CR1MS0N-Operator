@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-01",
+  "checked_at": "2026-12-03",
   "releases": [
     {
       "title": "nightforge v0.5.0-beta",
@@ -21,12 +21,14 @@
     {
       "title": "Below the Abstraction: Hook Isolation Failures in the NVIDIA Container Toolkit",
       "published_at": "2026-04-12",
-      "url": "https://github.com/CR1MS0N-Operator/security-research/blob/main/research/container-boundaries/README.md"
+      "url": "https://azraelsecurity.vercel.app/research/container-boundaries/paper.md",
+      "summary_url": "https://azraelsecurity.vercel.app/research/container-boundaries"
     },
     {
       "title": "StackSmash CTF — re-2 Reverse Engineering",
       "published_at": "2026-02-08",
-      "url": "https://github.com/CR1MS0N-Operator/security-research/blob/main/techniques/linux/re/re-2/README.md"
+      "url": "https://azraelsecurity.vercel.app/research/stacksmash-re-2/writeup.md",
+      "summary_url": "https://azraelsecurity.vercel.app/research/stacksmash-re-2"
     }
   ]
 }
