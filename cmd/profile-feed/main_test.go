@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -24,8 +26,11 @@ func TestDefaultCatalogURL(t *testing.T) {
 
 func TestGeneratePublicOnlySnapshot(t *testing.T) {
 	var requested []string
+	var requestedMu sync.Mutex
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestedMu.Lock()
 		requested = append(requested, r.URL.Path)
+		requestedMu.Unlock()
 		switch r.URL.Path {
 		case "/users/" + owner + "/repos":
 			fmt.Fprintf(w, `[{"full_name":%q,"private":false},{"full_name":"%s/secret","private":true},{"full_name":"%s/fork","private":false,"fork":true},{"full_name":"%s/security-research","private":true}]`, owner+"/nightforge", owner, owner, owner)
@@ -65,7 +70,10 @@ func TestGeneratePublicOnlySnapshot(t *testing.T) {
 	if len(got.Research) != 2 || got.Research[0].Title != "New paper" || got.Research[0].SummaryURL == "" {
 		t.Fatalf("wrong research sorting: %+v", got.Research)
 	}
-	for _, path := range requested {
+	requestedMu.Lock()
+	requestedPaths := append([]string(nil), requested...)
+	requestedMu.Unlock()
+	for _, path := range requestedPaths {
 		if strings.Contains(path, "/secret/") || strings.Contains(path, "/fork/") || strings.Contains(path, "/security-research/") {
 			t.Fatalf("non-public, fork, or research-repo release endpoint fetched: %s", path)
 		}
@@ -140,10 +148,99 @@ func TestCatalogValidation(t *testing.T) {
 		t.Run(body, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, body) }))
 			defer server.Close()
-			if _, err := (source{client: server.Client(), api: server.URL}).research(server.URL, testNow); err == nil {
+			if _, err := (source{client: server.Client(), api: server.URL}).research(context.Background(), server.URL, testNow); err == nil {
 				t.Fatal("invalid catalog accepted")
 			}
 		})
+	}
+}
+
+func TestReleasesFetchRepositoriesConcurrently(t *testing.T) {
+	repos := []string{owner + "/alpha", owner + "/beta"}
+	started := make(chan string, len(repos))
+	unblock := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/releases") {
+			http.NotFound(w, r)
+			return
+		}
+		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+		started <- parts[2]
+		<-unblock
+		repo := parts[1] + "/" + parts[2]
+		json.NewEncoder(w).Encode([]release{{Tag: "v1", Published: "2026-01-01T00:00:00Z", URL: "https://github.com/" + repo + "/releases/tag/v1"}})
+	}))
+	defer server.Close()
+	type outcome struct {
+		items []item
+		err   error
+	}
+	done := make(chan outcome, 1)
+	go func() {
+		items, err := (source{client: server.Client(), api: server.URL}).releases(context.Background(), repos, testNow)
+		done <- outcome{items: items, err: err}
+	}()
+	seen := make(map[string]bool, len(repos))
+	timeout := time.After(2 * time.Second)
+	for len(seen) < len(repos) {
+		select {
+		case repo := <-started:
+			seen[repo] = true
+		case <-timeout:
+			close(unblock)
+			t.Fatal("repository release fetches did not overlap")
+		}
+	}
+	close(unblock)
+	got := <-done
+	if got.err != nil {
+		t.Fatal(got.err)
+	}
+	if len(got.items) != len(repos) {
+		t.Fatalf("expected releases from every repository: %+v", got.items)
+	}
+}
+
+func TestGenerateFetchesCatalogConcurrently(t *testing.T) {
+	releaseStarted := make(chan struct{}, 1)
+	catalogStarted := make(chan struct{}, 1)
+	unblockRelease := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/users/"):
+			fmt.Fprintf(w, `[{"full_name":%q,"private":false}]`, owner+"/nightforge")
+		case strings.HasSuffix(r.URL.Path, "/releases"):
+			releaseStarted <- struct{}{}
+			<-unblockRelease
+			io.WriteString(w, `[]`)
+		case r.URL.Path == "/catalog":
+			catalogStarted <- struct{}{}
+			io.WriteString(w, `{"publications":[]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	out := filepath.Join(t.TempDir(), "feed")
+	done := make(chan error, 1)
+	go func() {
+		done <- generate(source{client: server.Client(), api: server.URL}, server.URL+"/catalog", out, testNow)
+	}()
+	select {
+	case <-releaseStarted:
+	case <-time.After(2 * time.Second):
+		close(unblockRelease)
+		t.Fatal("release fetch did not start")
+	}
+	select {
+	case <-catalogStarted:
+	case <-time.After(2 * time.Second):
+		close(unblockRelease)
+		t.Fatal("catalog fetch did not overlap release fetching")
+	}
+	close(unblockRelease)
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -173,11 +270,11 @@ func TestPaginationAndLatestLimit(t *testing.T) {
 	}))
 	defer server.Close()
 	s := source{client: server.Client(), api: server.URL}
-	repos, err := s.publicRepositories()
+	repos, err := s.publicRepositories(context.Background())
 	if err != nil || len(repos) != 101 {
 		t.Fatalf("repository pagination: %d, %v", len(repos), err)
 	}
-	items, err := s.releases([]string{owner + "/test"}, testNow)
+	items, err := s.releases(context.Background(), []string{owner + "/test"}, testNow)
 	if err != nil || len(items) != 2 || items[0].Title != "test v2" {
 		t.Fatalf("release pagination/deduplication: %+v, %v", items, err)
 	}
@@ -202,10 +299,10 @@ func TestTokenDoesNotReachCatalog(t *testing.T) {
 	}))
 	defer api.Close()
 	s := source{client: api.Client(), api: api.URL, token: "test-token"}
-	if _, err := s.publicRepositories(); err != nil {
+	if _, err := s.publicRepositories(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.research(catalog.URL, testNow); err != nil {
+	if _, err := s.research(context.Background(), catalog.URL, testNow); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -234,5 +331,38 @@ func TestRenderingEscapesMetadata(t *testing.T) {
 	}
 	if lines := wrap(strings.Repeat("longtitle", 100)); len(lines) != 2 || !strings.HasSuffix(lines[1], "…") {
 		t.Fatalf("unbounded title: %v", lines)
+	}
+}
+
+func BenchmarkGenerateNetworkFanout(b *testing.B) {
+	const repoCount = 8
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(25 * time.Millisecond)
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/users/"):
+			public := false
+			rows := make([]repository, repoCount)
+			for i := range rows {
+				rows[i] = repository{FullName: fmt.Sprintf("%s/repo-%02d", owner, i), Private: &public}
+			}
+			json.NewEncoder(w).Encode(rows)
+		case strings.HasSuffix(r.URL.Path, "/releases"):
+			parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+			repo := parts[1] + "/" + parts[2]
+			json.NewEncoder(w).Encode([]release{{Tag: "v1", Published: "2026-01-01T00:00:00Z", URL: "https://github.com/" + repo + "/releases/tag/v1"}})
+		case r.URL.Path == "/catalog":
+			io.WriteString(w, `{"publications":[]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	s := source{client: server.Client(), api: server.URL}
+	out := filepath.Join(b.TempDir(), "feed")
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if err := generate(s, server.URL+"/catalog", out, testNow); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
