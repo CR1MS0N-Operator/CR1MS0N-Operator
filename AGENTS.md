@@ -29,8 +29,11 @@ Authority: decision #289 and `~/Documents/ai-lab-vault/AGENTS.md` § "Language p
 gofmt -w cmd/profile-feed
 go test ./...
 go vet ./...
+test -z "$(gofmt -l cmd/profile-feed)"
 go run ./cmd/profile-feed -output .profile-feed
 ```
+
+When workflow YAML changes, also run `"$(go env GOPATH)/bin/actionlint" .github/workflows/feed-checks.yml .github/workflows/refresh-profile.yml`.
 
 See [docs/PROFILE_FEED.md](docs/PROFILE_FEED.md) for sources, publishing, and recovery. Never hand-edit generated feed output or push it to `main`.
 
