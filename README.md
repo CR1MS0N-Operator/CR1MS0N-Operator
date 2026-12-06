@@ -18,13 +18,13 @@ The environment I work in, the tooling I build, and where I share the results.
 
 ### 01 / [NightForge](https://github.com/CR1MS0N-Operator/nightforge)
 
-**The operator workstation.** A reproducible Omarchy-based environment bringing security work and AI agent orchestration together, with rootless Podman toolchains and a validation harness.
+**The operator workstation.** A reproducible Omarchy-based Arch Linux environment bringing security work and AI agents together, with rootless Podman toolchains and the TETHER monitoring harness.
 
-`Linux` `Go` `Podman` · [Explore NightForge](https://github.com/CR1MS0N-Operator/nightforge#readme)
+`Arch Linux` `Omarchy` `Podman` `Go` · [Explore NightForge](https://github.com/CR1MS0N-Operator/nightforge#readme)
 
 ### 02 / [C4](https://github.com/CR1MS0N-Operator/c4)
 
-**The control plane.** A Go CLI for managing the lifecycle of C2 infrastructure in adversary-emulation environments. Compose-backed orchestration, provider abstractions, and scriptable output.
+**The control plane.** A Go CLI for Mythic-centered C2 infrastructure in adversary-emulation environments. Compose-backed start/stop control, Mythic GraphQL inspection, and configured exec providers.
 
 `Go` `Docker Compose` `GraphQL` · [Explore C4](https://github.com/CR1MS0N-Operator/c4#readme)
 
@@ -37,7 +37,7 @@ The environment I work in, the tooling I build, and where I share the results.
 ## Below the surface
 
 - **[Container boundary research](https://azraelsecurity.vercel.app/research/container-boundaries)** — Original analysis of NVIDIA Container Toolkit isolation failures and rootless Podman boundaries.
-- **[Lant3rn](https://github.com/CR1MS0N-Operator/Lant3rn)** — Active Directory permission auditing with LDAP enumeration, ATT&CK-mapped risk scoring, and structured output.
+- **[Lant3rn](https://github.com/CR1MS0N-Operator/Lant3rn)** — Read-only Active Directory auditing with the C `aclguard` baseline: LDAP enumeration, ATT&CK-mapped risk scores, JSON/CSV export, and offline fixtures.
 
 ## Latest releases & research
 

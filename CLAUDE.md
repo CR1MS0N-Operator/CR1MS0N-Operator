@@ -60,18 +60,37 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 
 ## Build & Test
 
-_Add your build and test commands here_
+Use the Go version in `go.mod`; the feed helper has no third-party modules.
 
 ```bash
-# Example:
-# npm install
-# npm test
+gofmt -w cmd/profile-feed
+go test ./...
+go vet ./...
+test -z "$(gofmt -l cmd/profile-feed)"
+go run ./cmd/profile-feed -output .profile-feed
 ```
+
+When workflow YAML changes, also run:
+
+```bash
+"$(go env GOPATH)/bin/actionlint" .github/workflows/feed-checks.yml .github/workflows/refresh-profile.yml
+```
+
+`go run` reads public GitHub metadata and the live Azrael Security catalog. `.profile-feed/` is ignored local preview output. If anonymous GitHub API access is rate-limited, supply `GITHUB_TOKEN` through the environment only; never paste it into files, arguments, or commits.
 
 ## Architecture Overview
 
-_Add a brief overview of your project architecture_
+This is a GitHub profile repository. Reviewed source stays on `main`:
+
+- `README.md` is the public profile page; `assets/banner-light.svg` and `assets/banner-dark.svg` are its theme-aware artwork.
+- `cmd/profile-feed/` is a standard-library Go generator. It reads public, non-fork GitHub repository release metadata and the Azrael Security publication catalog, validates and filters both sources, then writes `LATEST.md`, `feed.json`, `latest-light.svg`, and `latest-dark.svg`.
+- `.github/workflows/refresh-profile.yml` generates those artifacts in a read-only job and publishes exactly those four files to the `profile-feed` branch. It never edits `main`, and it neither checks out nor executes output-branch content.
+- `docs/PROFILE_FEED.md` is the operational reference for source rules, publishing, verification, and recovery.
 
 ## Conventions & Patterns
 
-_Add your project-specific conventions here_
+- Keep the README concise; it renders as the GitHub profile page.
+- Do not add projects that are not public, and do not fabricate stars, downloads, or other statistics.
+- Never hand-edit generated feed output or commit it to `main`.
+- Keep feed behavior, tests, and `docs/PROFILE_FEED.md` in step when the generator changes; documentation-only tasks stay documentation-only.
+- Use Conventional Commits. Preserve the managed Beads blocks above and keep this file consistent with `AGENTS.md`.
