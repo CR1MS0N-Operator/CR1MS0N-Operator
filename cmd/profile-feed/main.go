@@ -201,6 +201,7 @@ schedule:
 }
 
 func firstError(errs ...error) error {
+	// Cancellation is usually a secondary effect of another source failing first.
 	for _, err := range errs {
 		if err != nil && !errors.Is(err, context.Canceled) {
 			return err
