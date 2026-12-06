@@ -73,7 +73,7 @@ go run ./cmd/profile-feed -output .profile-feed
 When workflow YAML changes, also run:
 
 ```bash
-"$(go env GOPATH)/bin/actionlint" .github/workflows/feed-checks.yml .github/workflows/refresh-profile.yml
+"$(go env GOPATH)/bin/actionlint" .github/workflows/feed-checks.yml .github/workflows/refresh-profile.yml .github/workflows/security-scan.yml
 ```
 
 `go run` reads public GitHub metadata and the live Azrael Security catalog. `.profile-feed/` is ignored local preview output. If anonymous GitHub API access is rate-limited, supply `GITHUB_TOKEN` through the environment only; never paste it into files, arguments, or commits.
