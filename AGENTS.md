@@ -33,7 +33,7 @@ test -z "$(gofmt -l cmd/profile-feed)"
 go run ./cmd/profile-feed -output .profile-feed
 ```
 
-When workflow YAML changes, also run `"$(go env GOPATH)/bin/actionlint" .github/workflows/feed-checks.yml .github/workflows/refresh-profile.yml`.
+When workflow YAML changes, also run `"$(go env GOPATH)/bin/actionlint" .github/workflows/feed-checks.yml .github/workflows/refresh-profile.yml .github/workflows/security-scan.yml`.
 
 See [docs/PROFILE_FEED.md](docs/PROFILE_FEED.md) for sources, publishing, and recovery. Never hand-edit generated feed output or push it to `main`.
 

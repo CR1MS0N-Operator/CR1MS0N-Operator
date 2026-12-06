@@ -33,7 +33,7 @@ go run ./cmd/profile-feed -output .profile-feed
 
 Local reads work anonymously. Optionally supply a GitHub token through `GITHUB_TOKEN` to avoid the anonymous API rate limit; public visibility is still checked before releases are fetched. Never paste credentials into arguments, files, or commits.
 
-When workflow YAML changes, also validate both workflow files with `"$(go env GOPATH)/bin/actionlint" .github/workflows/feed-checks.yml .github/workflows/refresh-profile.yml`.
+When workflow YAML changes, also validate the workflow files with `"$(go env GOPATH)/bin/actionlint" .github/workflows/feed-checks.yml .github/workflows/refresh-profile.yml .github/workflows/security-scan.yml`.
 
 To preview a proposed catalog, pass its public URL with `-catalog`. The scheduled workflow always uses the deployed Azrael Security catalog. No network request is needed for the fixture-based tests, which cover visibility, drafts, future dates, pagination, sorting/deduplication, catalog URL validation, credential isolation, failed refresh preservation, and Markdown/SVG escaping.
 
