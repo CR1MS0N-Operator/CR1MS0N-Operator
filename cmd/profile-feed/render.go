@@ -30,7 +30,7 @@ func markdown(data snapshot) string {
 		}
 		b.WriteByte('\n')
 	}
-	b.WriteString("Raw research lives in [security-research](https://github.com/CR1MS0N-Operator/security-research). [Azrael Security](https://azraelsecurity.vercel.app/research) is the research portfolio; executive-report links appear above only after publication.\n\n[Profile](https://github.com/CR1MS0N-Operator) · [Refresh workflow](https://github.com/CR1MS0N-Operator/CR1MS0N-Operator/actions/workflows/refresh-profile.yml)\n")
+	b.WriteString("Raw research sources are listed in the [Azrael Security catalog](https://azraelsecurity.vercel.app/research/publications.json). [Azrael Security](https://azraelsecurity.vercel.app/research) is the research portfolio; executive-report links appear above only after publication.\n\n[Profile](https://github.com/CR1MS0N-Operator) · [Refresh workflow](https://github.com/CR1MS0N-Operator/CR1MS0N-Operator/actions/workflows/refresh-profile.yml)\n")
 	return b.String()
 }
 
