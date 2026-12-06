@@ -14,7 +14,7 @@ The site catalog must be deployed before the first successful refresh. A valid e
 
 [`Refresh profile feed`](../.github/workflows/refresh-profile.yml) runs daily at **13:17 UTC**, on changes to its generator on `main`, or via **Run workflow** on its [Actions page](https://github.com/CR1MS0N-Operator/CR1MS0N-Operator/actions/workflows/refresh-profile.yml). Manual publication is restricted to `main` as well.
 
-1. A read-only job fetches public metadata and generates `LATEST.md`, `feed.json`, and two themed SVGs. Only GitHub API calls receive the built-in `GITHUB_TOKEN`; the site catalog receives no credential. HTTP redirects are rejected.
+1. A read-only job fetches public metadata and generates `LATEST.md`, `feed.json`, and two themed SVGs. Independent repository release and catalog reads run concurrently, bounded to eight repositories at once. Only GitHub API calls receive the built-in `GITHUB_TOKEN`; the site catalog receives no credential. HTTP redirects are rejected.
 2. A separate write-permission job publishes only those four data files on `profile-feed`. It never checks out or executes output-branch content. New commits are append-only, and identical snapshots are skipped.
 3. The README embeds those public SVGs and links to the text edition. `main` is not edited or pushed by the refresh, so its PR and review requirements remain intact. No personal token, external stats service, model API, or paid service is required.
 
