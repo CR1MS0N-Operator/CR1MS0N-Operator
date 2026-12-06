@@ -1,9 +1,9 @@
 
-# Beads / Dolt files (added by bd init)
+# Beads / Dolt files (never tracked in mirrored repos)
+.beads/
 .dolt/
 *.db
 .beads-credential-key
-.beads/proxieddb/
 *.gate.lock*
 
 # Environment files may carry credentials
