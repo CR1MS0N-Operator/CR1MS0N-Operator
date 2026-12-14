@@ -1,132 +1,39 @@
 # AGENTS.md
 
-Guidance for AI coding agents working in this repository.
+Agent-facing rules for the CR1MS0N-Operator profile repository.
 
-## What this repo is
+## Repository boundary
 
-A GitHub profile repository: the profile README, theme-aware artwork, and a daily public release/research feed. Generated feed content is published on the `profile-feed` branch, separately from reviewed source on `main`.
+Reviewed source stays on `main`: the profile README, theme-aware SVG artwork, the Go feed generator, tests, and workflows. Generated feed artifacts are published only to the `profile-feed` branch. Never hand-edit generated feed output or commit it to `main`.
 
-## Language policy (operator rule, 2026-11-01, decision #289)
+## Implementation rules
 
-Only Rust, Go and C/C++ ship first-party software:
+`cmd/profile-feed` is a Go tool and uses only the standard library. Do not add another implementation language, a Node backend, or third-party module dependencies for it. Keep feed behavior, tests, and `docs/PROFILE_FEED.md` in step when the generator changes.
 
-- **Big projects** — services, long-lived programs, substantial internal logic → **Rust**, as much as possible.
-- **Tools and scripts** — first-party CLIs, gates, helpers → **Go**, standard library only.
-- **C/C++** — only when a measurement shows a drastic difference; never a default, never a preference.
-
-**Browser UI is the one scoped exception (decision #290).** TypeScript is permitted for code that runs
-in a browser when an application genuinely needs a framework; services and APIs stay Rust/Go, and a
-TypeScript/Node backend is a violation, not an application of the exception. Static/content sites are
-content, not software.
-
-**The feed helper is a tool (Go)** — `cmd/profile-feed` uses the standard library only. The profile README and SVG assets remain content.
-
-Authority: decision #289 and `~/Documents/ai-lab-vault/AGENTS.md` § "Language policy". Open point: existing shell glue is thin operator glue, not software, and stays until touched.
-
-## Commands
+## Validation
 
 ```bash
 gofmt -w cmd/profile-feed
 go test ./...
 go vet ./...
 test -z "$(gofmt -l cmd/profile-feed)"
-go run ./cmd/profile-feed -output .profile-feed
 ```
 
-When workflow YAML changes, also run `"$(go env GOPATH)/bin/actionlint" .github/workflows/feed-checks.yml .github/workflows/refresh-profile.yml .github/workflows/security-scan.yml`.
-
-See [docs/PROFILE_FEED.md](docs/PROFILE_FEED.md) for sources, publishing, and recovery. Never hand-edit generated feed output or push it to `main`.
-
-## Guardrails
-
-- **Do not push.** Commits stay local unless the operator approves.
-- Keep README concise — it renders on the GitHub profile page.
-- Do not add projects that are not yet public.
-- Do not fabricate stats, stars, or download counts.
-
-<!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:46cd31e7 -->
-## Beads Issue Tracker
-
-This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full workflow context and commands.
-
-### Quick Reference
+When workflow YAML changes, also run:
 
 ```bash
-bd ready              # Find available work
-bd show <id>          # View issue details
-bd update <id> --claim  # Claim work
-bd close <id>         # Complete work
+"$(go env GOPATH)/bin/actionlint" .github/workflows/*.yml
 ```
 
-### Rules
+`go run ./cmd/profile-feed -output .profile-feed` is a network-dependent preview, not a required offline validation step. If anonymous GitHub API access is rate-limited, supply `GITHUB_TOKEN` through the environment only; never write it to files, arguments, or commits.
 
-- Use `bd` for ALL task tracking — do NOT use TodoWrite, TaskCreate, or markdown TODO lists
-- Run `bd prime` for detailed command reference and session close protocol
-- Use `bd remember` for persistent knowledge — do NOT use MEMORY.md files
+## Content guardrails
 
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
+- Keep the README concise; it renders as the GitHub profile page.
+- Do not add projects that are not public.
+- Do not fabricate stars, downloads, or other statistics.
+- Commit locally unless the operator explicitly authorizes a push. Use conventional commits; commitlint enforces the accepted types.
 
-## Agent Context Profiles
+## Live state outranks the record
 
-The managed Beads block is task-tracking guidance, not permission to override repository, user, or orchestrator instructions.
-
-- **Conservative (default)**: Use `bd` for task tracking. Do not run git commits, git pushes, or Dolt remote sync unless explicitly asked. At handoff, report changed files, validation, and suggested next commands.
-- **Minimal**: Keep tool instruction files as pointers to `bd prime`; use the same conservative git policy unless active instructions say otherwise.
-- **Team-maintainer**: Only when the repository explicitly opts in, agents may close beads, run quality gates, commit, and push as part of session close. A current "do not commit" or "do not push" instruction still wins.
-
-## Session Completion
-
-This protocol applies when ending a Beads implementation workflow. It is subordinate to explicit user, repository, and orchestrator instructions.
-
-1. **File issues for remaining work** - Create beads for anything that needs follow-up
-2. **Run quality gates** (if code changed) - Tests, linters, builds
-3. **Update issue status** - Close finished work, update in-progress items
-4. **Handle git/sync by active profile**:
-   ```bash
-   # Conservative/minimal/default: report status and proposed commands; wait for approval.
-   git status
-
-   # Team-maintainer opt-in only, unless current instructions forbid it:
-   git pull --rebase
-   bd dolt push
-   git push
-   git status
-   ```
-5. **Hand off** - Summarize changes, validation, issue status, and any blocked sync/commit/push step
-
-**Critical rules:**
-- Explicit user or orchestrator instructions override this Beads block.
-- Do not commit or push without clear authority from the active profile or the current user request.
-- If a required sync or push is blocked, stop and report the exact command and error.
-<!-- END BEADS INTEGRATION -->
-
-<!-- BEGIN BEADS CODEX SETUP: generated by bd setup codex -->
-## Beads Issue Tracker
-
-Use Beads (`bd`) for durable task tracking in repositories that include it. Use the `beads` skill at `.agents/skills/beads/SKILL.md` (project install) or `~/.agents/skills/beads/SKILL.md` (global install) for Beads workflow guidance, then use the `bd` CLI for issue operations.
-
-### Quick Reference
-
-```bash
-bd ready                # Find available work
-bd show <id>            # View issue details
-bd update <id> --claim  # Claim work
-bd close <id>           # Complete work
-bd prime                # Refresh Beads context
-```
-
-### Rules
-
-- Use `bd` for all task tracking; do not create markdown TODO lists.
-- Run `bd prime` when Beads context is missing or stale. Codex 0.129.0+ can load Beads context automatically through native hooks; use `/hooks` to inspect or toggle them.
-- Keep persistent project memory in Beads via `bd remember`; do not create ad hoc memory files.
-
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
-<!-- END BEADS CODEX SETUP -->
-
-## Live state outranks the record (fleet rule, 2026-10-26)
-
-A measurement taken now outranks any document, skill or config that contradicts it — including this
-file. Never pin live facts (model ids, prices, ports, paths, versions) in docs or skills: name the role
-and resolve it live. Before a dispatch, run `cr1ms0n-fleet-check` (it fails loudly on a dead pin).
-Canonical rule and its origin: `~/Documents/ai-lab-vault/AGENTS.md` § "Live state outranks the record".
+A current measurement outranks any document or memory that contradicts it. Do not pin live facts such as model IDs, prices, ports, or versions unless the document is deliberately recording historical evidence.
