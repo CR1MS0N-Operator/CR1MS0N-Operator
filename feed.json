@@ -1,6 +1,11 @@
 {
-  "checked_at": "2026-12-25",
+  "checked_at": "2026-12-26",
   "releases": [
+    {
+      "title": "c4 v0.2.0",
+      "published_at": "2026-12-26T18:00:15Z",
+      "url": "https://github.com/CR1MS0N-Operator/c4/releases/tag/v0.2.0"
+    },
     {
       "title": "nightforge v0.5.0-beta",
       "published_at": "2026-03-09T03:15:19Z",
@@ -10,11 +15,6 @@
       "title": "nightforge v0.4.0",
       "published_at": "2026-02-14T23:54:57Z",
       "url": "https://github.com/CR1MS0N-Operator/nightforge/releases/tag/v0.4.0"
-    },
-    {
-      "title": "Lant3rn v1.0",
-      "published_at": "2026-01-23T01:57:17Z",
-      "url": "https://github.com/CR1MS0N-Operator/Lant3rn/releases/tag/v1.0"
     }
   ],
   "research": [
