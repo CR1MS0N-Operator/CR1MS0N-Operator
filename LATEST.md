@@ -1,6 +1,6 @@
 # Latest releases & research
 
-Checked 2026-12-26 (UTC). Refreshed daily from public sources.
+Checked 2026-12-27 (UTC). Refreshed daily from public sources.
 
 ## Releases
 
